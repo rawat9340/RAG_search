@@ -1,0 +1,19 @@
+# Space-only requirements: the project's API dependencies without the AWS,
+# load-testing, ColBERT and dev tools, plus `spaces` for ZeroGPU.
+# gradio itself comes from sdk_version in README.md (5.50 keeps
+# huggingface_hub < 1.0, which transformers 4.x needs).
+spaces
+torch
+pymupdf>=1.24.0
+langchain-text-splitters>=0.3.0
+sentence-transformers>=3.0.0
+transformers<5
+faiss-cpu>=1.8.0
+groq>=0.9.0
+fastapi
+uvicorn[standard]>=0.30.0
+pydantic>=2.7.0
+python-multipart>=0.0.9
+rouge-score>=0.1.2
+nltk>=3.8.1
+rank-bm25>=0.2.2
