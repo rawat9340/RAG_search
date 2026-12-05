@@ -14,6 +14,7 @@ never used. Two things make that work:
 """
 
 import os
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -64,11 +65,22 @@ with gr.Blocks(title="RAG Search API") as demo:
     _out = gr.Textbox(visible=False)
     _hidden.click(_gpu_noop, outputs=_out)
 
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+# The platform may pre-set port variables; the throwaway launch must not use
+# them, and the real server must own 7860 (the port Spaces proxies to).
+for _var in ("GRADIO_SERVER_PORT", "PORT"):
+    os.environ.pop(_var, None)
+
 # Throwaway launch on loopback: fires the ZeroGPU startup hook only.
 demo.launch(
     prevent_thread_lock=True,
     server_name="127.0.0.1",
-    server_port=7861,
+    server_port=_free_port(),
     quiet=True,
     show_error=False,
     ssr_mode=False,
@@ -77,4 +89,4 @@ demo.launch(
 app = gr.mount_gradio_app(api_app, demo, path="/ui")
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 7860)))
+    uvicorn.run(app, host="0.0.0.0", port=7860)
