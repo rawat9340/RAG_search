@@ -20,12 +20,13 @@ answer was retrieved and **how good** the retrieval actually is.
 
 | | |
 |---|---|
-| **App** | `<VERCEL_URL>` |
-| **API** | <https://ragevo.duckdns.org> |
-| Interactive API docs | [`/docs`](https://ragevo.duckdns.org/docs) |
-| Health | [`/health`](https://ragevo.duckdns.org/health) · [`/health/deep`](https://ragevo.duckdns.org/health/deep) |
-| Running configuration | [`/config`](https://ragevo.duckdns.org/config) |
-| Retrieval quality, measured on request | [`/evaluation?top_k=5&retriever=dense`](https://ragevo.duckdns.org/evaluation?top_k=5&retriever=dense) |
+| **App** | <https://rag-search-kadm.vercel.app> |
+| **API** | <https://arun-rag.duckdns.org> |
+| Interactive API docs | [`/docs`](https://arun-rag.duckdns.org/docs) |
+| Health | [`/health`](https://arun-rag.duckdns.org/health) · [`/health/deep`](https://arun-rag.duckdns.org/health/deep) |
+| Running configuration | [`/config`](https://arun-rag.duckdns.org/config) |
+| Retrieval quality, measured on request | [`/evaluation?top_k=5&retriever=dense`](https://arun-rag.duckdns.org/evaluation?top_k=5&retriever=dense) |
+| Free alternative (HF Space) | <https://rag-search-blush.vercel.app> · API <https://rwtarun082-neww.hf.space> |
 
 ---
 
@@ -139,7 +140,7 @@ These are the problems worth talking about, each with the fix in the code.
 | Generation | Groq API |
 | Backend | FastAPI, Pydantic, SSE streaming |
 | Frontend | Next.js, React, TanStack Query, types generated from OpenAPI |
-| Deployment | AWS EC2 (x86), Docker Compose, Caddy, DuckDNS; frontend on Vercel |
+| Deployment | AWS EC2 `t4g.small` (ARM64, Sydney), Docker Compose, Caddy, DuckDNS; frontend on Vercel |
 | CI | GitHub Actions: lint, frontend checks, Python tests, reranker benchmark |
 
 ---
@@ -170,7 +171,7 @@ These are the problems worth talking about, each with the fix in the code.
 | GET | `/health`, `/health/deep` | Liveness and dependency checks |
 
 ```bash
-curl -X POST https://ragevo.duckdns.org/query \
+curl -X POST https://arun-rag.duckdns.org/query \
   -H "Content-Type: application/json" \
   -d '{"question": "What are common page replacement algorithms?", "top_k": 5, "retriever": "hybrid", "reranker": true}'
 ```
