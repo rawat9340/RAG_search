@@ -65,6 +65,7 @@ with gr.Blocks(title="RAG Search API") as demo:
     _out = gr.Textbox(visible=False)
     _hidden.click(_gpu_noop, outputs=_out)
 
+
 def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
