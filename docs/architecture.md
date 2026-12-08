@@ -211,7 +211,7 @@ fit this workload.
            │ HTTPS
            ▼
 ┌──────────────────────┐        ┌─────────────────────────────────────────┐
-│  Vercel (front end)  │        │        AWS ap-south-1                    │
+│  Vercel (front end)  │        │        AWS ap-southeast-2 (Sydney)       │
 │  Next.js, static +   │        │                                          │
 │  CDN, root: frontend │        │  EC2 t4g.small — 2 vCPU Graviton, 2 GiB  │
 └──────────┬───────────┘        │  ┌────────────────────────────────────┐  │

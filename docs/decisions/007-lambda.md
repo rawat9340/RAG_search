@@ -8,7 +8,7 @@ written.
 ---
 
 > **What replaced it.** One EC2 `t4g.small` running Docker behind Caddy, live at
-> <https://vikas-rag.duckdns.org>. `aws/template.yaml` is retained but not
+> <https://arun-rag.duckdns.org>. `aws/template.yaml` is retained but not
 > deployed.
 >
 > **Why the decision reversed.** Every premise in the Context below stopped
