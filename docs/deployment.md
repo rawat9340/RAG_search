@@ -1,11 +1,13 @@
 # Deployment
 
 > **What is actually running.** The app is live at
-> **<https://rag-evaluation-rosy.vercel.app>**, with the API on AWS EC2 at
-> **<https://vikas-rag.duckdns.org>** — see
+> **<https://rag-search-kadm.vercel.app>**, with the API on AWS EC2 in Sydney at
+> **<https://arun-rag.duckdns.org>** — see
 > [The live deployment](#the-live-deployment) for its exact shape, cost and
 > verification. The Hugging Face Spaces path below remains the zero-cost
-> alternative; the Lambda template at the end serves only the query half.
+> alternative, and is also live: <https://rag-search-blush.vercel.app> backed by
+> the Space <https://rwtarun082-neww.hf.space>. The Lambda template at the end
+> serves only the query half.
 
 **The recommended free path is [Hugging Face Spaces + Vercel](#free-deployment-hugging-face-spaces--vercel).**
 The AWS Lambda template below predates the workspace programme and serves only
@@ -110,19 +112,26 @@ does not hold.
 
 # The live deployment
 
-**App: <https://rag-evaluation-rosy.vercel.app>**
-**API: <https://vikas-rag.duckdns.org>**
+**App: <https://rag-search-kadm.vercel.app>**
+**API: <https://arun-rag.duckdns.org>**
+
+The free alternative stays up beside it: <https://rag-search-blush.vercel.app>,
+backed by the Hugging Face Space <https://rwtarun082-neww.hf.space>. Each Vercel
+project is built against its own API, and the EC2 server's `ALLOWED_ORIGINS`
+lists both Vercel origins.
 
 | Piece | What it is |
 |---|---|
-| Front end | **Vercel**, imported from GitHub with root directory `frontend/`, redeploying on every push to `main` |
-| Compute | One **EC2 `t4g.small`** — 2 vCPU Graviton (ARM64), 2 GiB RAM, `ap-south-1` |
+| Front end | **Vercel**, imported from GitHub with root directory `frontend/`, `NEXT_PUBLIC_API_URL=https://arun-rag.duckdns.org`, redeploying on every push to `main` |
+| Compute | One **EC2 `t4g.small`** — 2 vCPU Graviton (ARM64), 2 GiB RAM, Ubuntu 24.04, `ap-southeast-2` (Sydney) |
+| Region reason | A new account on the AWS Free plan is limited to one region; Mumbai (`ap-south-1`) needs a paid plan, so the instance runs in Sydney |
+| Address | Elastic IP, so the DuckDNS record survives a stop and start |
 | Sizing reason | The API holds **743 MB resident** with the model and index loaded. `t3.micro`'s 1 GB — the free-tier size — cannot hold it. |
-| Runtime | Docker, image built **on the instance** so nothing is cross-compiled for ARM |
-| Corpus | Baked into the image at build time, so a cold start loads from local disk instead of downloading a 130 MB model and re-indexing |
+| Runtime | Docker 29 with `docker compose` (API + Caddy), image built **on the instance** so nothing is cross-compiled for ARM — the build takes 20–40 minutes |
+| Corpus | Baked into the image at build time, with the ColBERT and embedding weights, so a cold start loads from local disk instead of downloading models and re-indexing |
 | TLS | **Caddy** reverse proxy, Let's Encrypt certificate, renewed automatically |
 | DNS | DuckDNS subdomain — free, and enough for a certificate |
-| Storage | EBS gp3, mounted as a named volume, so **uploads survive a restart** and `STORAGE_EPHEMERAL` is legitimately `0` |
+| Storage | 30 GB EBS gp3 root volume plus 2 GB swap; the index directory is a named volume on it, so **uploads survive a restart** and `STORAGE_EPHEMERAL` is legitimately `0` |
 | Queue | In-process worker thread. `/queue` reports `durable: false` rather than implying otherwise. |
 
 ## Reproducing it on a fresh instance
@@ -139,6 +148,44 @@ The security group needs inbound 22 (your IP only), 80 and 443. Port 8000 is
 bound to localhost and stays closed. Locally, `docker compose up api` skips
 Caddy.
 
+## Step by step on a fresh AWS account
+
+1. **Pick the region first.** On the Free plan a new account is locked to one
+   region; this deployment uses `ap-southeast-2` (Sydney).
+2. **Launch** a `t4g.small` with Ubuntu 24.04 (ARM64), a 30 GB gp3 root volume
+   and a key pair. Security group: SSH from your **IPv4** address, HTTP and
+   HTTPS from anywhere.
+3. **Allocate an Elastic IP** and associate it with the instance.
+4. **Point a DuckDNS subdomain** at the Elastic IP.
+5. **Prepare the box:** add 2 GB of swap (the image build needs it), install
+   Docker and the compose plugin, clone the repository.
+6. **Configure:** `cp .env.example .env && chmod 600 .env`, then set
+   `GROQ_API_KEY`, `API_DOMAIN` (the DuckDNS name) and `ALLOWED_ORIGINS` (every
+   Vercel origin that should call this API, comma-separated).
+7. **Build and start:** `docker compose up -d --build`. Expect 20–40 minutes on
+   two Graviton cores. Caddy obtains the certificate on first request once
+   ports 80 and 443 are reachable.
+8. **Front end:** a Vercel project with root directory `frontend/` and
+   `NEXT_PUBLIC_API_URL=https://<your-subdomain>.duckdns.org`. Add its origin to
+   `ALLOWED_ORIGINS` and run `docker compose up -d` again.
+9. **Verify** with the commands under [Verifying it](#verifying-it).
+
+## Troubleshooting
+
+- **SSH times out.** The security group's "My IP" option can pick up your PC's
+  IPv6 address, which never matches an IPv4-only instance. Replace the rule with
+  your IPv4 address as `x.x.x.x/32`.
+- **SSH drops while the build runs.** Home routers close idle connections.
+  Connect with `ssh -o ServerAliveInterval=30 ...`, or set
+  `ServerAliveInterval 30` in `~/.ssh/config`.
+- **Generation fails although the key was "set".** Pasting into a hidden
+  `read -s` prompt can silently save an empty value. Check the stored length
+  without printing the key:
+  `awk -F= '/^GROQ_API_KEY=/{print length($2)}' .env` — a Groq key is 56
+  characters and starts with `gsk_`.
+- **An `.env` edit has no effect.** `env_file` is read when the container is
+  created; run `docker compose up -d` (a plain `restart` keeps the old values).
+
 ## Why HTTPS was not optional
 
 The frontend is served over HTTPS, and a page loaded over HTTPS cannot call an
@@ -147,31 +194,31 @@ on the API is therefore load-bearing, not polish, which is what Caddy is for.
 
 ## What it costs
 
-`ap-south-1`, on-demand, running continuously:
+About **$17 a month** in `ap-southeast-2`, on-demand, running continuously.
+The lines that cost anything:
 
-| Line | $/month |
+| Line | Note |
 |---|---|
-| `t4g.small` | 12.41 |
-| EBS gp3, 20 GB | 1.60 |
-| Public IPv4 (charged since Feb 2024, even in use) | 3.65 |
-| DuckDNS, Vercel Hobby, data transfer under 100 GB | 0.00 |
-| **Total** | **≈ 17.66** |
+| `t4g.small` | the bulk of the bill |
+| EBS gp3, 30 GB | |
+| Public IPv4 / Elastic IP | charged since Feb 2024, even while in use |
+| DuckDNS, Vercel Hobby, data transfer under 100 GB | free |
 
-A 1-year Compute Savings Plan takes the instance to ~$8.03, and a new account's
-$200 of Free Plan credits covers roughly six months outright. **Do not add a load
+This deployment is paid for by the new account's Free plan credits. A 1-year
+Compute Savings Plan roughly halves the instance line. **Do not add a load
 balancer or a NAT Gateway** — either one costs more than everything above.
 
 ## Verifying it
 
 ```bash
-API=https://vikas-rag.duckdns.org
+API=https://arun-rag.duckdns.org
 curl -s "$API/health"        # process up
 curl -s "$API/health/deep"   # index present, key set, disk free
 curl -s "$API/config"        # 148 indexed_chunks, 8 documents
 curl -s "$API/evaluation?top_k=5&retriever=dense"
 ```
 
-Measured against the live instance:
+Measured against a live `t4g.small` instance of this setup:
 
 | Metric | Local | Live |
 |---|---|---|
